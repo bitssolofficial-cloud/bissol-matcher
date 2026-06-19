@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>대학로 단체관람 맞춤 매칭 | 빛솔기획</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        min-height: 100vh;
+        padding: 20px;
+        color: #2c3e50;
+    }
+    .container {
+        max-width: 720px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+        overflow: hidden;
+    }
+    
+    /* 헤더 */
+    .header {
+        background: linear-gradient(135deg, #2c3e50 0%, #1a252f 100%);
+        color: white;
+        padding: 40px 30px;
+        text-align: center;
+    }
+    .header-tag {
+        font-size: 13px;
+        letter-spacing: 3px;
+        opacity: 0.7;
+        margin-bottom: 12px;
+    }
+    .header h1 {
+        font-size: 28px;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+    .header p { font-size: 14px; opacity: 0.85; }
+    
+    /* 로딩 상태 */
+    .loading-overlay {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(255,255,255,0.95);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+        flex-direction: column;
+    }
+    .loading-overlay.hidden { display: none; }
+    .spinner {
+        width: 50px;
+        height: 50px;
+        border: 4px solid #ecf0f1;
+        border-top-color: #c0392b;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 20px;
+    }
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    .loading-text { color: #7f8c8d; font-size: 14px; }
+    
+    /* 에러 메시지 */
+    .error-banner {
+        background: #ffe9e6;
+        color: #c0392b;
+        padding: 15px 20px;
+        text-align: center;
+        font-size: 13px;
+        display: none;
+    }
+    .error-banner.active { display: block; }
+    
+    /* 단체 유형 토글 */
+    .type-toggle {
+        display: flex;
+        gap: 0;
+        padding: 25px 30px 0;
+    }
+    .type-btn {
+        flex: 1;
+        padding: 18px;
+        background: #f8f9fa;
+        border: 2px solid #e0e6ed;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        color: #7f8c8d;
+        transition: all 0.2s;
+    }
+    .type-btn:first-child { border-radius: 10px 0 0 10px; border-right: none; }
+    .type-btn:last-child { border-radius: 0 10px 10px 0; }
+    .type-btn.active {
+        background: #2c3e50;
+        color: white;
+        border-color: #2c3e50;
+    }
+    .type-btn .emoji { font-size: 20px; display: block; margin-bottom: 4px; }
+    
+    /* 폼 */
+    .form-section { padding: 25px 30px 35px; }
+    .form-row { margin-bottom: 22px; }
+    .form-row label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #34495e;
+        margin-bottom: 8px;
+    }
+    .form-row input,
+    .form-row select {
+        width: 100%;
+        padding: 13px 16px;
+        border: 1.5px solid #e0e6ed;
+        border-radius: 8px;
+        font-size: 15px;
+        font-family: inherit;
+    }
+    .form-row input:focus,
+    .form-row select:focus {
+        outline: none;
+        border-color: #c0392b;
+    }
+    .form-row .hint {
+        font-size: 12px;
+        color: #95a5a6;
+        margin-top: 5px;
+    }
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+    
+    .auto-calc {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-top: 8px;
+        font-size: 13px;
+        color: #34495e;
+        display: none;
+    }
+    .auto-calc.active { display: block; }
+    .auto-calc strong { color: #c0392b; }
+    
+    .btn-search {
+        width: 100%;
+        padding: 16px;
+        background: linear-gradient(135deg, #c0392b 0%, #962d22 100%);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 10px;
+        transition: transform 0.1s;
+    }
+    .btn-search:hover { transform: translateY(-1px); }
+    .btn-search:disabled {
+        background: #bdc3c7;
+        cursor: not-allowed;
+        transform: none;
+    }
+    
+    /* 결과 */
+    .results-section {
+        padding: 0 30px 35px;
+        display: none;
+    }
+    .results-header {
+        font-size: 18px;
+        font-weight: 700;
+        margin: 30px 0 8px;
+    }
+    .results-count {
+        font-size: 13px;
+        color: #7f8c8d;
+        margin-bottom: 20px;
+    }
+    .results-count strong { color: #c0392b; font-size: 16px; }
+    
+    .perf-card {
+        border: 1.5px solid #ecf0f1;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 14px;
+        position: relative;
+        transition: all 0.2s;
+    }
+    .perf-card:hover {
+        border-color: #c0392b;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(192,57,43,0.1);
+    }
+    
+    .perf-title {
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 6px;
+    }
+    .perf-meta {
+        font-size: 13px;
+        color: #7f8c8d;
+        margin-bottom: 10px;
+    }
+    .perf-meta span { margin-right: 12px; }
+    .perf-summary {
+        font-size: 14px;
+        color: #34495e;
+        line-height: 1.6;
+        margin-bottom: 12px;
+    }
+    
+    .quote-box {
+        background: #fff5f5;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-top: 12px;
+        font-size: 13px;
+        line-height: 1.8;
+    }
+    .quote-row {
+        display: flex;
+        justify-content: space-between;
+        color: #7f8c8d;
+    }
+    .quote-total {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed #f5cac0;
+        font-weight: 700;
+        color: #c0392b;
+        font-size: 14px;
+    }
+    
+    .perf-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+    }
+    .perf-tag {
+        font-size: 11px;
+        background: #ecf0f1;
+        color: #34495e;
+        padding: 4px 10px;
+        border-radius: 12px;
+    }
+    
+    /* 블러 */
+    .perf-card.locked .perf-summary,
+    .perf-card.locked .perf-tags,
+    .perf-card.locked .quote-box {
+        filter: blur(5px);
+        user-select: none;
+        pointer-events: none;
+    }
+    .perf-card.locked::after {
+        content: "🔒 회원가입 후 공개";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, 30%);
+        background: rgba(44, 62, 80, 0.95);
+        color: white;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        pointer-events: none;
+    }
+    
+    .perf-match-badge {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        background: #27ae60;
+        color: white;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 12px;
+    }
+    
+    /* CTA */
+    .signup-cta {
+        background: linear-gradient(135deg, #fff5f5 0%, #ffe9e6 100%);
+        border: 2px dashed #c0392b;
+        border-radius: 12px;
+        padding: 24px;
+        text-align: center;
+        margin-top: 24px;
+    }
+    .signup-cta h3 { font-size: 17px; color: #c0392b; margin-bottom: 8px; }
+    .signup-cta p { font-size: 13px; color: #34495e; margin-bottom: 16px; }
+    .btn-signup {
+        background: #c0392b;
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    
+    /* 모달 */
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.5);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+        background: white;
+        border-radius: 16px;
+        padding: 35px 30px;
+        max-width: 420px;
+        width: 100%;
+        position: relative;
+    }
+    .modal-close {
+        position: absolute;
+        top: 16px; right: 16px;
+        width: 30px; height: 30px;
+        border: none;
+        background: #ecf0f1;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 16px;
+    }
+    .modal h2 { font-size: 22px; margin-bottom: 8px; }
+    .modal-subtitle { font-size: 13px; color: #7f8c8d; margin-bottom: 24px; }
+    
+    .success-message { text-align: center; padding: 30px 10px; }
+    .success-message .check { font-size: 48px; margin-bottom: 16px; }
+    .success-message h3 { color: #27ae60; margin-bottom: 10px; }
+    .success-message p { color: #7f8c8d; font-size: 14px; line-height: 1.6; }
+    
+    .empty-state { text-align: center; padding: 40px 20px; color: #95a5a6; }
+    .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+    
+    @media (max-width: 600px) {
+        .form-grid { grid-template-columns: 1fr; }
+        .header { padding: 30px 20px; }
+        .header h1 { font-size: 22px; }
+    }
+</style>
+</head>
+<body>
+
+<!-- 로딩 화면 -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <div class="loading-text">공연 정보를 불러오는 중...</div>
+</div>
+
+<div class="container">
+    
+    <div class="header">
+        <div class="header-tag">DAEHAKRO · 단체관람 매칭</div>
+        <h1>우리 단체에 맞는 공연 찾기</h1>
+        <p>인원과 예산을 입력하시면 최적의 공연을 추천해드립니다</p>
+    </div>
+    
+    <div class="error-banner" id="errorBanner"></div>
+    
+    <div class="type-toggle">
+        <button class="type-btn active" data-type="school" onclick="selectType('school')">
+            <span class="emoji">🏫</span>학교 단체
+        </button>
+        <button class="type-btn" data-type="corp" onclick="selectType('corp')">
+            <span class="emoji">🏢</span>기업·일반 단체
+        </button>
+    </div>
+    
+    <!-- 학교 폼 -->
+    <div class="form-section" id="schoolForm">
+        <div class="form-row">
+            <label>1️⃣ 학생 수</label>
+            <input type="number" id="students" placeholder="예: 200" min="10" oninput="updateCalc()">
+            <div class="hint">학생 30명당 인솔교사 1명이 자동 계산됩니다</div>
+            <div class="auto-calc" id="calcPreview">
+                학생 <strong id="calcStudents">0</strong>명 + 인솔교사 <strong id="calcTeachers">0</strong>명 = 총 <strong id="calcTotal">0</strong>명
+            </div>
+        </div>
+        
+        <div class="form-grid">
+            <div class="form-row">
+                <label>2️⃣ 학생 1인 예산</label>
+                <select id="schoolBudget">
+                    <option value="">선택해주세요</option>
+                    <option value="15000">1만 5천원 이하</option>
+                    <option value="20000">2만원 이하</option>
+                    <option value="25000">2만 5천원 이하</option>
+                    <option value="30000">3만원 이하</option>
+                    <option value="99999">예산 무관</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label>3️⃣ 학교급</label>
+                <select id="grade">
+                    <option value="">선택해주세요</option>
+                    <option value="초등학생">초등학생</option>
+                    <option value="중학생">중학생</option>
+                    <option value="고등학생">고등학생</option>
+                    <option value="혼합">학년 혼합</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="form-row">
+            <label>4️⃣ 희망 관람일 (대략)</label>
+            <input type="date" id="schoolDate">
+            <div class="hint">정확한 일정은 매칭 후 협의 가능합니다</div>
+        </div>
+        
+        <button class="btn-search" id="schoolSearchBtn" onclick="searchPerformances('school')">
+            🎭 맞춤 공연 찾기
+        </button>
+    </div>
+    
+    <!-- 기업 폼 -->
+    <div class="form-section" id="corpForm" style="display:none;">
+        <div class="form-row">
+            <label>1️⃣ 관람 인원</label>
+            <input type="number" id="corpPeople" placeholder="예: 100" min="10">
+            <div class="hint">기업/일반 단체는 인솔교사 가산 없이 단일가 적용</div>
+        </div>
+        
+        <div class="form-row">
+            <label>2️⃣ 1인 예산</label>
+            <select id="corpBudget">
+                <option value="">선택해주세요</option>
+                <option value="25000">2만 5천원 이하</option>
+                <option value="30000">3만원 이하</option>
+                <option value="40000">4만원 이하</option>
+                <option value="99999">예산 무관</option>
+            </select>
+        </div>
+        
+        <div class="form-row">
+            <label>3️⃣ 희망 관람일 (대략)</label>
+            <input type="date" id="corpDate">
+        </div>
+        
+        <button class="btn-search" id="corpSearchBtn" onclick="searchPerformances('corp')">
+            🎭 맞춤 공연 찾기
+        </button>
+    </div>
+    
+    <div class="results-section" id="resultsSection">
+        <div class="results-header">매칭 결과</div>
+        <div class="results-count" id="resultsCount"></div>
+        <div id="resultsList"></div>
+        
+        <div class="signup-cta" id="signupCta" style="display:none;">
+            <h3>🎁 회원가입하고 전체 정보 확인하기</h3>
+            <p>이름·소속·이메일만 입력하면<br>상세 정보, 정확한 견적, 예약 가능 일정을 확인하실 수 있습니다.</p>
+            <button class="btn-signup" onclick="openSignup()">
+                무료 회원가입 하기 (30초)
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 회원가입 모달 -->
+<div class="modal-overlay" id="modal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeModal()">✕</button>
+        
+        <div id="signupForm">
+            <h2>🎁 무료 회원가입</h2>
+            <p class="modal-subtitle">3가지 정보만 입력하시면 됩니다</p>
+            
+            <div class="form-row">
+                <label>이름</label>
+                <input type="text" id="userName" placeholder="홍길동">
+            </div>
+            <div class="form-row">
+                <label id="schoolLabel">학교명 / 소속</label>
+                <input type="text" id="userSchool" placeholder="○○고등학교 또는 ○○회사">
+            </div>
+            <div class="form-row">
+                <label>이메일</label>
+                <input type="email" id="userEmail" placeholder="contact@example.kr">
+            </div>
+            
+            <button class="btn-search" id="signupBtn" onclick="submitSignup()" style="margin-top:5px;">
+                가입하고 전체 정보 확인
+            </button>
+        </div>
+        
+        <div id="successMessage" class="success-message" style="display:none;">
+            <div class="check">✅</div>
+            <h3>가입이 완료되었습니다!</h3>
+            <p>입력하신 이메일로<br>맞춤 제안서가 곧 발송됩니다.<br><br>빛솔기획 담당자가<br>1영업일 내 연락드리겠습니다.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+// ⚠️ 여기에 본인의 Google Apps Script 웹 앱 URL을 붙여넣으세요!
+// ════════════════════════════════════════════════════════════
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzMLCA4kgtXR-Mx6A77mhnE1Yq0XQCTSEL-tu61Cy_0LWI-eAe39N0C3EE4yjL3SqfP/exec';
+
+// 글로벌 상태
+let PERFORMANCES = [];        // 시트에서 로드된 공연 데이터
+let currentMatches = [];
+let currentType = 'school';
+let currentInput = {};
+
+// ──────────────────────────────────────────────────────────
+// 페이지 로드 시: 공연 데이터 가져오기
+// ──────────────────────────────────────────────────────────
+async function loadPerformances() {
+    try {
+        const response = await fetch(APPS_SCRIPT_URL);
+        if (!response.ok) throw new Error('서버 응답 오류: ' + response.status);
+        
+        const data = await response.json();
+        
+        if (!data.success) {
+            throw new Error(data.error || '공연 정보를 불러오지 못했습니다');
+        }
+        
+        PERFORMANCES = data.performances;
+        console.log('✅ 공연 ' + PERFORMANCES.length + '개 로드 완료');
+        
+        // 로딩 화면 숨기기
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        
+    } catch (err) {
+        console.error('❌ 공연 데이터 로드 실패:', err);
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        showError('공연 정보를 불러올 수 없습니다. 잠시 후 다시 시도해주세요.');
+    }
+}
+
+function showError(msg) {
+    const banner = document.getElementById('errorBanner');
+    banner.textContent = '⚠️ ' + msg;
+    banner.classList.add('active');
+}
+
+// 페이지 로드 즉시 실행
+loadPerformances();
+
+
+// ──────────────────────────────────────────────────────────
+// 단체 유형 토글
+// ──────────────────────────────────────────────────────────
+function selectType(type) {
+    currentType = type;
+    document.querySelectorAll('.type-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === type);
+    });
+    document.getElementById('schoolForm').style.display = (type === 'school') ? 'block' : 'none';
+    document.getElementById('corpForm').style.display = (type === 'corp') ? 'block' : 'none';
+    document.getElementById('schoolLabel').textContent = (type === 'school') ? '학교명' : '회사·단체명';
+    document.getElementById('resultsSection').style.display = 'none';
+}
+
+// 학생 수 입력 시 자동 계산
+function updateCalc() {
+    const students = parseInt(document.getElementById('students').value) || 0;
+    if (students < 10) {
+        document.getElementById('calcPreview').classList.remove('active');
+        return;
+    }
+    const teachers = Math.ceil(students / 30);
+    document.getElementById('calcStudents').textContent = students;
+    document.getElementById('calcTeachers').textContent = teachers;
+    document.getElementById('calcTotal').textContent = students + teachers;
+    document.getElementById('calcPreview').classList.add('active');
+}
+
+// ──────────────────────────────────────────────────────────
+// 매칭 로직
+// ──────────────────────────────────────────────────────────
+function searchPerformances(type) {
+    if (PERFORMANCES.length === 0) {
+        alert('공연 정보가 아직 로드되지 않았습니다. 잠시 후 다시 시도해주세요.');
+        return;
+    }
+    
+    if (type === 'school') {
+        const students = parseInt(document.getElementById('students').value);
+        const budget = parseInt(document.getElementById('schoolBudget').value);
+        const grade = document.getElementById('grade').value;
+        const date = document.getElementById('schoolDate').value;
+        
+        if (!students || students < 10) { alert('학생 수를 10명 이상 입력해주세요.'); return; }
+        if (!budget) { alert('예산을 선택해주세요.'); return; }
+        if (!grade) { alert('학교급을 선택해주세요.'); return; }
+        
+        const teachers = Math.ceil(students / 30);
+        currentInput = { type, students, teachers, totalPeople: students + teachers, budget, grade, date };
+        
+        currentMatches = PERFORMANCES.filter(p => {
+            const peopleOk = (students + teachers) >= p.minPeople && (students + teachers) <= p.maxPeople;
+            const budgetOk = p.studentPrice <= budget;
+            const gradeOk = p.target.includes(grade);
+            return peopleOk && budgetOk && gradeOk;
+        });
+    } else {
+        const people = parseInt(document.getElementById('corpPeople').value);
+        const budget = parseInt(document.getElementById('corpBudget').value);
+        const date = document.getElementById('corpDate').value;
+        
+        if (!people || people < 10) { alert('인원을 10명 이상 입력해주세요.'); return; }
+        if (!budget) { alert('예산을 선택해주세요.'); return; }
+        
+        currentInput = { type, totalPeople: people, budget, date };
+        
+        currentMatches = PERFORMANCES.filter(p => {
+            const peopleOk = people >= p.minPeople && people <= p.maxPeople;
+            const budgetOk = p.corpPrice <= budget;
+            return peopleOk && budgetOk;
+        });
+    }
+    
+    renderResults();
+}
+
+function renderResults() {
+    const section = document.getElementById('resultsSection');
+    const count = document.getElementById('resultsCount');
+    const list = document.getElementById('resultsList');
+    const cta = document.getElementById('signupCta');
+    
+    section.style.display = 'block';
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
+    if (currentMatches.length === 0) {
+        count.innerHTML = '';
+        list.innerHTML = `
+            <div class="empty-state">
+                <div class="icon">😔</div>
+                <p>입력하신 조건에 정확히 맞는 공연이 없습니다.</p>
+                <p style="margin-top:8px; font-size:13px;">조건을 조정하시거나, 회원가입 후 전체 공연 라인업을 확인해보세요.</p>
+            </div>
+        `;
+        cta.style.display = 'block';
+        return;
+    }
+    
+    count.innerHTML = `귀 단체 조건에 맞는 공연이 <strong>${currentMatches.length}개</strong> 매칭되었습니다`;
+    
+    list.innerHTML = currentMatches.map((p, idx) => {
+        const isLocked = idx > 0;
+        return renderCard(p, idx === 0, isLocked);
+    }).join('');
+    
+    cta.style.display = 'block';
+}
+
+function renderCard(perf, isFirst, isLocked) {
+    const quote = calculateQuote(perf, currentInput);
+    const badge = isFirst ? '<span class="perf-match-badge">최고 매칭</span>' : '';
+    const lockedClass = isLocked ? 'locked' : '';
+    
+    return `
+        <div class="perf-card ${lockedClass}">
+            ${badge}
+            <div class="perf-title">${perf.title}</div>
+            <div class="perf-meta">
+                <span>🎭 ${perf.genre}</span>
+                <span>⏱ ${perf.duration}분</span>
+            </div>
+            <div class="perf-summary">${perf.summary}</div>
+            <div class="quote-box">${quote.html}</div>
+            <div class="perf-tags">
+                ${perf.tags.map(t => `<span class="perf-tag">#${t}</span>`).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function calculateQuote(perf, input) {
+    if (input.type === 'school') {
+        const studentCost = input.students * perf.studentPrice;
+        const teacherCost = input.teachers * perf.teacherPrice;
+        const total = studentCost + teacherCost;
+        return {
+            html: `
+                <div class="quote-row">
+                    <span>학생 ${input.students}명 × ${perf.studentPrice.toLocaleString()}원</span>
+                    <span>${studentCost.toLocaleString()}원</span>
+                </div>
+                <div class="quote-row">
+                    <span>인솔교사 ${input.teachers}명 × ${perf.teacherPrice.toLocaleString()}원</span>
+                    <span>${teacherCost.toLocaleString()}원</span>
+                </div>
+                <div class="quote-total">
+                    <span>예상 견적 (할인 전)</span>
+                    <span>${total.toLocaleString()}원</span>
+                </div>
+            `
+        };
+    } else {
+        const total = input.totalPeople * perf.corpPrice;
+        return {
+            html: `
+                <div class="quote-row">
+                    <span>${input.totalPeople}명 × ${perf.corpPrice.toLocaleString()}원</span>
+                    <span>${total.toLocaleString()}원</span>
+                </div>
+                <div class="quote-total">
+                    <span>예상 견적 (할인 전)</span>
+                    <span>${total.toLocaleString()}원</span>
+                </div>
+            `
+        };
+    }
+}
+
+// ──────────────────────────────────────────────────────────
+// 회원가입 (Google Sheets로 전송!)
+// ──────────────────────────────────────────────────────────
+function openSignup() {
+    document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+    document.getElementById('modal').classList.remove('active');
+    document.getElementById('signupForm').style.display = 'block';
+    document.getElementById('successMessage').style.display = 'none';
+}
+
+async function submitSignup() {
+    const name = document.getElementById('userName').value.trim();
+    const school = document.getElementById('userSchool').value.trim();
+    const email = document.getElementById('userEmail').value.trim();
+    
+    if (!name || !school || !email) { alert('모든 항목을 입력해주세요.'); return; }
+    if (!email.includes('@')) { alert('올바른 이메일을 입력해주세요.'); return; }
+    
+    const btn = document.getElementById('signupBtn');
+    btn.disabled = true;
+    btn.textContent = '저장 중...';
+    
+    const leadData = {
+        name: name,
+        school: school,
+        email: email,
+        type: currentInput.type || '',
+        people: currentInput.totalPeople || '',
+        budget: currentInput.budget || '',
+        date: currentInput.date || '',
+        matchedIds: currentMatches.map(p => p.id).join(', '),
+    };
+    
+    try {
+        // Apps Script로 POST 요청
+        const response = await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',  // Apps Script CORS 우회
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(leadData),
+        });
+        
+        // no-cors 모드에서는 응답 내용을 확인할 수 없음 — 그냥 성공 처리
+        console.log('✅ 리드 전송 완료:', leadData);
+        
+        // 성공 화면
+        document.getElementById('signupForm').style.display = 'none';
+        document.getElementById('successMessage').style.display = 'block';
+        
+        // 블러 해제 + 모달 닫기
+        setTimeout(() => {
+            document.querySelectorAll('.perf-card.locked').forEach(card => {
+                card.classList.remove('locked');
+            });
+            closeModal();
+        }, 2500);
+        
+    } catch (err) {
+        console.error('❌ 리드 전송 실패:', err);
+        alert('가입 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+        btn.disabled = false;
+        btn.textContent = '가입하고 전체 정보 확인';
+    }
+}
+
+document.getElementById('modal').addEventListener('click', (e) => {
+    if (e.target.id === 'modal') closeModal();
+});
+</script>
+
+</body>
+</html>
